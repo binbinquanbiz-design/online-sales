@@ -25,5 +25,29 @@
     src="https://script.google.com/macros/s/AKfycbxnGJlgY3cK8LhmdHxlqZAa7mRN7D2qcF_nXXu19ZNHHonUtirP2ts2SGoJWOcq8trAjg/exec"
     allowfullscreen>
   </iframe>
+  <dialog id="pkPrompt" aria-labelledby="pkTitle" style="width:min(360px,calc(100% - 32px));padding:24px;border:1px solid #dde6ef;border-radius:20px;background:#fbfdff;color:#18304b;font:14px system-ui,sans-serif;box-shadow:0 18px 60px #18304b22">
+    <div style="width:46px;height:46px;border-radius:12px;background:#edf4ff;display:grid;place-items:center;color:#123d80"><svg width="27" height="27" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg></div>
+    <h2 id="pkTitle" style="font-size:21px;margin:14px 0 8px"></h2><p id="pkText" style="color:#526478;line-height:1.5"></p>
+    <button id="pkContinue" type="button" style="width:100%;background:#123d80;color:white;border:0;border-radius:10px;padding:12px;font:600 14px system-ui;cursor:pointer"></button>
+    <button id="pkCancel" type="button" style="width:100%;background:none;border:0;color:#526478;padding:12px;font:14px system-ui;cursor:pointer"></button>
+  </dialog>
+  <style>#pkPrompt::backdrop{background:#18304b55;backdrop-filter:blur(3px)}</style>
+  <script>
+  (()=>{'use strict';const RP='online-sales.quan-workspace.com',TAG='DNI_PK_V1',frame=document.querySelector('iframe'),dlg=document.getElementById('pkPrompt'),go=document.getElementById('pkContinue'),cancel=document.getElementById('pkCancel');let job=null;
+    const eligible=location.origin==='https://'+RP&&window.isSecureContext&&!!window.PublicKeyCredential&&!!navigator.credentials&&typeof navigator.credentials.create==='function'&&typeof navigator.credentials.get==='function';
+    const dec=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
+    const enc=a=>btoa(String.fromCharCode(...new Uint8Array(a))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    function trusted(e){if(!/^https:\/\/(?:script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com|script\.googleusercontent\.com)$/.test(e.origin)||!e.source)return false;try{let w=e.source;for(let i=0;i<8&&w!==window;i++,w=w.parent)if(w===frame.contentWindow)return true;}catch(_){}return false;}
+    function send(target,origin,msg){target.postMessage({tag:TAG,...msg},origin);}
+    function finish(j,ok,data){if(job!==j)return;job=null;clearTimeout(j.timer);j.controller.abort();dlg.close();send(j.source,j.origin,{type:'result',id:j.id,ok,...data});}
+    window.addEventListener('message',async e=>{const d=e.data;if(!d||d.tag!==TAG||!trusted(e))return;if(d.type==='probe'){let available=false;try{available=eligible&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch(_){}send(e.source,e.origin,{type:'ready',available});return;}if(d.type==='cancel'){if(job&&job.id===d.id&&job.source===e.source)finish(job,false,{error:'Cancelled'});return;}if(d.type!=='request'||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id)||!d.options)return;
+      const o=d.options;if(!eligible||o.rpId!==RP||!['register','login'].includes(o.kind)||!Array.isArray(o.ids)||o.ids.length>10||job){send(e.source,e.origin,{type:'result',id:d.id,ok:false,error:'Unavailable'});return;}
+      const vi=d.lang==='vi';job={id:d.id,source:e.source,origin:e.origin,options:o,controller:new AbortController(),timer:null};const j=job;j.timer=setTimeout(()=>finish(j,false,{error:'Timeout'}),110000);document.getElementById('pkTitle').textContent=o.kind==='register'?(vi?'Thiết lập Passkey':'Set up passkey'):(vi?'Mở khóa bằng Passkey':'Unlock with passkey');document.getElementById('pkText').textContent=vi?'Tiếp tục để xác thực bằng phương thức bảo mật của thiết bị.':'Continue to authenticate using your device security.';go.textContent=vi?'Tiếp tục':'Continue';cancel.textContent=vi?'Hủy':'Cancel';go.disabled=false;dlg.showModal();
+    });
+    cancel.onclick=()=>{if(job)finish(job,false,{error:'Cancelled'});};dlg.addEventListener('cancel',e=>{e.preventDefault();if(job)finish(job,false,{error:'Cancelled'});});
+    go.onclick=async()=>{const j=job;if(!j)return;go.disabled=true;const o=j.options;try{const ids=o.ids.map(id=>({type:'public-key',id:dec(id)}));let c;if(o.kind==='register'){c=await navigator.credentials.create({signal:j.controller.signal,publicKey:{challenge:dec(o.challenge),rp:{id:RP,name:'LOTTE MART – Online Performance'},user:{id:dec(o.userId),name:o.userName,displayName:'Online Performance '+o.userName},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},excludeCredentials:ids,timeout:60000,attestation:'none'}});}else{if(!ids.length)throw Error('No credential');c=await navigator.credentials.get({signal:j.controller.signal,publicKey:{challenge:dec(o.challenge),rpId:RP,allowCredentials:ids,userVerification:'required',timeout:60000}});}if(!c)throw Error('No credential');const r=c.response,data={id:enc(c.rawId),type:c.type,clientDataJSON:enc(r.clientDataJSON)};if(o.kind==='register')data.attestationObject=enc(r.attestationObject);else{data.authenticatorData=enc(r.authenticatorData);data.signature=enc(r.signature);data.userHandle=r.userHandle?enc(r.userHandle):null;}finish(j,true,{response:data});}catch(e){finish(j,false,{error:e.name||'Unavailable'});}};
+  })();
+  </script>
+
 </body>
 </html>
