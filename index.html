@@ -22,7 +22,7 @@
 </head>
 <body>
   <iframe
-    src="https://script.google.com/macros/s/AKfycbxnGJlgY3cK8LhmdHxlqZAa7mRN7D2qcF_nXXu19ZNHHonUtirP2ts2SGoJWOcq8trAjg/exec"
+    src="https://script.google.com/macros/s/AKfycbxnGJlgY3cK8LhmdHxlqZAa7mRN7D2qcF_nXXu19ZNHHonUtirP2ts2SGoJWOcq8trAjg/exec?build=535"
     allowfullscreen>
   </iframe>
   <dialog id="pkPrompt" aria-labelledby="pkTitle" style="width:min(360px,calc(100% - 32px));padding:24px;border:1px solid #dde6ef;border-radius:20px;background:#fbfdff;color:#18304b;font:14px system-ui,sans-serif;box-shadow:0 18px 60px #18304b22">
@@ -40,7 +40,7 @@
     function trusted(e){if(!/^https:\/\/(?:script\.google\.com|[a-z0-9-]+-script\.googleusercontent\.com|script\.googleusercontent\.com)$/.test(e.origin)||!e.source)return false;try{let w=e.source;for(let i=0;i<8&&w!==window;i++,w=w.parent)if(w===frame.contentWindow)return true;}catch(_){}return false;}
     function send(target,origin,msg){target.postMessage({tag:TAG,...msg},origin);}
     function finish(j,ok,data){if(job!==j)return;job=null;clearTimeout(j.timer);j.controller.abort();dlg.close();send(j.source,j.origin,{type:'result',id:j.id,ok,...data});}
-    window.addEventListener('message',async e=>{const d=e.data;if(!d||d.tag!==TAG||!trusted(e))return;if(d.type==='probe'){let available=false;try{available=eligible&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch(_){}send(e.source,e.origin,{type:'ready',available});return;}if(d.type==='cancel'){if(job&&job.id===d.id&&job.source===e.source)finish(job,false,{error:'Cancelled'});return;}if(d.type!=='request'||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id)||!d.options)return;
+    window.addEventListener('message',async e=>{const d=e.data;if(!d||d.tag!==TAG||!trusted(e))return;if(d.type==='probe'){let available=false;try{available=eligible&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();}catch(_){}send(e.source,e.origin,{type:'ready',available,build:'5.3.5'});return;}if(d.type==='cancel'){if(job&&job.id===d.id&&job.source===e.source)finish(job,false,{error:'Cancelled'});return;}if(d.type!=='request'||typeof d.id!=='string'||!/^[a-f0-9]{32}$/.test(d.id)||!d.options)return;
       const o=d.options;if(!eligible||o.rpId!==RP||!['register','login'].includes(o.kind)||!Array.isArray(o.ids)||o.ids.length>10||job){send(e.source,e.origin,{type:'result',id:d.id,ok:false,error:'Unavailable'});return;}
       const vi=d.lang==='vi';job={id:d.id,source:e.source,origin:e.origin,options:o,controller:new AbortController(),timer:null};const j=job;j.timer=setTimeout(()=>finish(j,false,{error:'Timeout'}),110000);document.getElementById('pkTitle').textContent=o.kind==='register'?(vi?'Thiết lập Passkey':'Set up passkey'):(vi?'Mở khóa bằng Passkey':'Unlock with passkey');document.getElementById('pkText').textContent=vi?'Tiếp tục để xác thực bằng phương thức bảo mật của thiết bị.':'Continue to authenticate using your device security.';go.textContent=vi?'Tiếp tục':'Continue';cancel.textContent=vi?'Hủy':'Cancel';go.disabled=false;dlg.showModal();
     });
